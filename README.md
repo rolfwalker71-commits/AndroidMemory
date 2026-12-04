@@ -1,9 +1,20 @@
 # Memory für Android
 
-Memory-Spiel für Android-Handys und -Tablets (Kotlin, Jetpack Compose): allein, abwechselnd an einem Gerät,
-gegen den Computer oder mit mehreren Geräten in der Nähe.
+Memory und Schiebepuzzle für Android-Handys und -Tablets (Kotlin, Jetpack Compose). Die App startet mit der
+Spielauswahl. Ein angefangenes Memory und ein angefangenes Puzzle werden gespeichert und lassen sich später
+fortsetzen oder neu beginnen.
 
-## Funktionen
+## Schiebepuzzle
+
+- **Brettgrössen** 3 × 3, 4 × 4, 5 × 5 und 6 × 6.
+- **Motiv**: Zahlen oder ein eigenes Foto/Bild aus der Mediathek (quadratisch zugeschnitten), auf Wunsch mit Nummern als Hilfe.
+- Teile antippen oder zur Lücke wischen, auch ganze Reihen auf einmal. «Vorlage ansehen» zeigt das fertige Bild.
+- Zugzähler, Spielzeit und Bestwerte je Grösse (Zahlen und Bild getrennt). Jede gemischte Stellung ist lösbar.
+
+## Memory
+
+Allein, abwechselnd an einem Gerät, gegen den Computer oder mit mehreren Geräten in der Nähe.
+Spiele in der Nähe werden nicht gespeichert.
 
 - **Spielmodi**: 1–6 Spieler an einem Gerät (Mensch oder Computer gemischt), Solo-Modus mit Zugzähler.
 - **Computergegner** in drei Stärken (Leicht, Mittel, Schwer). Sie haben ein unvollkommenes Gedächtnis, wie ein Mensch.
@@ -27,9 +38,9 @@ Java 21 und das Android-SDK (`local.properties`, `sdk.dir`) genügen, Android St
 
 ```bash
 ./gradlew assembleDebug            # Debug-APK
-./gradlew testDebugUnitTest        # Unit-Tests (Regeln, Computergegner, Netzwerk-Codec)
+./gradlew testDebugUnitTest        # Unit-Tests (Regeln, Computergegner, Netzwerk-Codec, Schiebepuzzle)
 sh scripts/build-apk.sh            # signierte Release-APK → Memory.apk, icon.png
-sh scripts/release.sh 2026120102 "Was ist neu"   # bauen, committen, taggen, pushen, GitHub-Release
+sh scripts/release.sh 2026120402 "Was ist neu"   # bauen, committen, taggen, pushen, GitHub-Release
 python3 scripts/make_icon.py       # App-Icon neu erzeugen (braucht Pillow)
 ```
 

@@ -90,13 +90,15 @@ private const val CARD_ASPECT = 0.78f // width / height
 @Composable
 fun GameScreen(
     session: PlaySession,
-    exitQuestion: String,
+    /** Asked before leaving; null leaves at once. */
+    exitQuestion: String?,
     onExit: () -> Unit,
     onLobby: (() -> Unit)? = null,
 ) {
     val s = session.state ?: return
     var confirmExit by rememberSaveable { mutableStateOf(false) }
-    BackHandler { if (s.phase == Phase.FINISHED) onExit() else confirmExit = true }
+    val close = { if (exitQuestion == null) onExit() else confirmExit = true }
+    BackHandler { if (s.phase == Phase.FINISHED) onExit() else close() }
 
     val view = LocalView.current
     DisposableEffect(Unit) {
@@ -119,7 +121,7 @@ fun GameScreen(
         if (wide) {
             Row(Modifier.fillMaxSize()) {
                 Column(Modifier.width(sideW).fillMaxHeight().padding(start = 8.dp, top = 4.dp)) {
-                    GameHeader(s, session, onClose = { confirmExit = true })
+                    GameHeader(s, session, onClose = close)
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         s.players.forEachIndexed { i, p -> PlayerChip(p, i == s.current && s.phase != Phase.FINISHED, p.id == session.myPlayerId, Modifier.fillMaxWidth()) }
                     }
@@ -128,7 +130,7 @@ fun GameScreen(
             }
         } else {
             Column(Modifier.fillMaxSize()) {
-                GameHeader(s, session, onClose = { confirmExit = true })
+                GameHeader(s, session, onClose = close)
                 if (s.players.size <= 3) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         s.players.forEachIndexed { i, p -> PlayerChip(p, i == s.current && s.phase != Phase.FINISHED, p.id == session.myPlayerId, Modifier.weight(1f), compact = s.players.size >= 3) }
@@ -159,7 +161,7 @@ fun GameScreen(
     if (confirmExit) {
         AlertDialog(
             onDismissRequest = { confirmExit = false },
-            title = { Text(exitQuestion) },
+            title = { Text(exitQuestion.orEmpty()) },
             text = { Text("Der aktuelle Spielstand geht verloren.") },
             confirmButton = { TextButton({ confirmExit = false; onExit() }) { Text("Beenden", color = C.coral) } },
             dismissButton = { TextButton({ confirmExit = false }) { Text("Weiterspielen") } },

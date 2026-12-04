@@ -22,7 +22,7 @@ android {
         minSdk = 28
         targetSdk = 36
         versionCode = 2026120101
-        versionName = "1.0"
+        versionName = "1.1"
         // In-app update: latest GitHub release of this repository (public)
         buildConfigField("String", "UPDATE_API", "\"https://api.github.com/repos/rolfwalker71-commits/AndroidMemory/releases/latest\"")
     }

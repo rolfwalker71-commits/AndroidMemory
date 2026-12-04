@@ -8,6 +8,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import ch.rolfwalker.memory.data.PhotoStore
 import ch.rolfwalker.memory.data.Prefs
+import ch.rolfwalker.memory.data.PuzzleStore
+import ch.rolfwalker.memory.data.SavedGames
+import ch.rolfwalker.memory.ui.AppModel
 import ch.rolfwalker.memory.ui.MemoryRoot
 
 class MemoryApp : Application() {
@@ -15,6 +18,8 @@ class MemoryApp : Application() {
         super.onCreate()
         Prefs.init(this)
         PhotoStore.init(this)
+        PuzzleStore.init(this)
+        SavedGames.init()
     }
 }
 
@@ -25,6 +30,8 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
+        // every fresh start of the app begins with the game selection
+        if (savedInstanceState == null) AppModel.showStart()
         setContent { MemoryRoot() }
     }
 }

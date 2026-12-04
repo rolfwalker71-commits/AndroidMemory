@@ -25,6 +25,10 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ch.rolfwalker.memory.data.PhotoStore
 import ch.rolfwalker.memory.data.Prefs
+import ch.rolfwalker.memory.data.SavedGames
 import ch.rolfwalker.memory.game.Decks
 import ch.rolfwalker.memory.game.Difficulty
 import ch.rolfwalker.memory.game.PlayerDraft
@@ -53,8 +58,13 @@ fun LocalSetupScreen() {
     val maxPairs = maxPairsFor(deck)
     val playable = maxPairs >= Decks.MIN_PAIRS && players.isNotEmpty()
 
+    var replace by remember { mutableStateOf(false) }
+    if (replace) {
+        ReplaceDialog("Neues Spiel beginnen?", "Das angefangene Memory geht verloren.", { replace = false }) { AppModel.startLocal() }
+    }
+
     Column(Modifier.fillMaxSize()) {
-        TopBar("Neues Spiel", { AppModel.go(Screen.Home) })
+        TopBar("Neues Spiel", { AppModel.go(Screen.MemoryMenu) })
         TwoPane(Modifier.weight(1f), left = {
             Section("Spieler", trailing = { T("${players.size}/$MAX_PLAYERS", 13.sp, color = C.faint) }) {
                 players.forEachIndexed { i, p ->
@@ -87,7 +97,7 @@ fun LocalSetupScreen() {
             Gap(4.dp)
         })
         Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
-            PrimaryButton("Los geht's", { AppModel.startLocal() }, Modifier.width(360.dp), Icons.Filled.PlayArrow, enabled = playable)
+            PrimaryButton("Los geht's", { if (SavedGames.memory != null) replace = true else AppModel.startLocal() }, Modifier.width(360.dp), Icons.Filled.PlayArrow, enabled = playable)
         }
     }
 }

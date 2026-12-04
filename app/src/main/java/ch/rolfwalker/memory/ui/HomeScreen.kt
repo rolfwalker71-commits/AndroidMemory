@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -22,11 +23,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.WifiTethering
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,7 +43,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import ch.rolfwalker.memory.data.PhotoStore
+import ch.rolfwalker.memory.data.SavedGames
+import ch.rolfwalker.memory.game.deckIcon
+import ch.rolfwalker.memory.game.deckTitle
 import ch.rolfwalker.memory.update.Updater
 
 @Composable
@@ -55,27 +61,91 @@ fun HomeScreen() {
         ) {
             Logo(Modifier.graphicsLayer { alpha = appear.value; scaleX = 0.7f + 0.3f * appear.value; scaleY = scaleX })
             T("MEMORY", 46.sp, FontWeight.Black, letterSpacing = 6f, modifier = Modifier.graphicsLayer { alpha = appear.value })
-            T("Finde alle Paare – allein, zu zweit oder mit der ganzen Familie.", 15.sp, color = C.dim, align = TextAlign.Center)
-            Gap(10.dp)
-            Column(
+            T("Was möchtest du spielen?", 16.sp, color = C.dim, align = TextAlign.Center)
+            Gap(6.dp)
+            Row(
                 Modifier.fillMaxWidth().graphicsLayer { alpha = appear.value; translationY = (1 - appear.value) * 40f },
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                PrimaryButton("Spielen", { AppModel.ensureLocalPlayers(); AppModel.go(Screen.LocalSetup) }, Modifier.fillMaxWidth(), Icons.Filled.PlayArrow)
-                SecondaryButton("Spiel in der Nähe", { AppModel.go(Screen.NetHub) }, Modifier.fillMaxWidth(), Icons.Filled.WifiTethering)
-                Hint("«Spielen»: an diesem Gerät, gegen den Computer oder abwechselnd mit anderen. «Spiel in der Nähe»: mehrere Handys und Tablets über WLAN und Bluetooth verbinden.", Modifier.padding(horizontal = 8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SecondaryButton("Meine Fotos", { AppModel.openPhotos() }, Modifier.weight(1f), Icons.Filled.PhotoLibrary)
-                    Box(Modifier.weight(1f)) {
-                        SecondaryButton("Einstellungen", { AppModel.go(Screen.Settings) }, Modifier.fillMaxWidth(), Icons.Filled.Settings)
-                        if (Updater.available != null) Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(12.dp).clip(CircleShape).background(C.coral))
-                    }
-                }
+                GameTile("🃏", "Memory", "Paare finden", SavedGames.memory != null, Modifier.weight(1f)) { AppModel.go(Screen.MemoryMenu) }
+                GameTile("🧩", "Schiebepuzzle", "Zahlen oder Bild", SavedGames.puzzle != null, Modifier.weight(1f)) { AppModel.go(Screen.PuzzleSetup) }
             }
             Gap(6.dp)
-            T("${PhotoStore.ids.size} eigene Fotos · 11 Kartensets", 12.sp, color = C.faint)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                SecondaryButton("Meine Fotos", { AppModel.openPhotos() }, Modifier.weight(1f), Icons.Filled.PhotoLibrary)
+                Box(Modifier.weight(1f)) {
+                    SecondaryButton("Einstellungen", { AppModel.go(Screen.Settings) }, Modifier.fillMaxWidth(), Icons.Filled.Settings)
+                    if (Updater.available != null) Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(12.dp).clip(CircleShape).background(C.coral))
+                }
+            }
         }
     }
+}
+
+@Composable
+private fun GameTile(icon: String, title: String, sub: String, started: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Column(
+        modifier.height(172.dp).panel(24.dp, C.panelStrong).pressable(onClick = onClick).padding(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        T(icon, 48.sp)
+        Gap(8.dp)
+        T(title, 17.sp, FontWeight.Bold, maxLines = 1)
+        T(sub, 13.sp, color = C.dim, maxLines = 1)
+        Gap(8.dp)
+        // keeps its height so both tiles line up
+        T(if (started) "● angefangen" else " ", 12.sp, FontWeight.Bold, C.accent, maxLines = 1)
+    }
+}
+
+@Composable
+fun MemoryMenuScreen() {
+    val saved = SavedGames.memory
+    Column(Modifier.fillMaxSize()) {
+        TopBar("Memory", { AppModel.go(Screen.Home) })
+        Page(Modifier.weight(1f), maxWidth = 460.dp) {
+            if (saved != null) {
+                ResumeCard(
+                    deckIcon(saved.deckId),
+                    "${deckTitle(saved.deckId)} · ${saved.pairsFound} von ${saved.pairsTotal} Paaren",
+                    saved.players.joinToString(" · ") { "${it.name} ${it.score}" },
+                ) { AppModel.resumeMemory() }
+            }
+            val newGame = { AppModel.ensureLocalPlayers(); AppModel.go(Screen.LocalSetup) }
+            if (saved == null) PrimaryButton("Neues Spiel", newGame, Modifier.fillMaxWidth(), Icons.Filled.PlayArrow)
+            else SecondaryButton("Neues Spiel", newGame, Modifier.fillMaxWidth(), Icons.Filled.Add)
+            SecondaryButton("Spiel in der Nähe", { AppModel.go(Screen.NetHub) }, Modifier.fillMaxWidth(), Icons.Filled.WifiTethering)
+            Hint("«Neues Spiel»: an diesem Gerät, gegen den Computer oder abwechselnd mit anderen. «Spiel in der Nähe»: mehrere Handys und Tablets über WLAN und Bluetooth verbinden.", Modifier.padding(horizontal = 8.dp))
+        }
+    }
+}
+
+/** An unfinished game with the button to continue it. */
+@Composable
+fun ResumeCard(icon: String, title: String, details: String, onResume: () -> Unit) {
+    Section("Angefangenes Spiel") {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            T(icon, 32.sp)
+            Column(Modifier.weight(1f)) {
+                T(title, 16.sp, FontWeight.SemiBold, maxLines = 2)
+                T(details, 13.sp, color = C.dim, maxLines = 2)
+            }
+        }
+        PrimaryButton("Weiterspielen", onResume, Modifier.fillMaxWidth(), Icons.Filled.PlayArrow)
+    }
+}
+
+/** Confirms an action that throws away a started game. */
+@Composable
+fun ReplaceDialog(title: String, text: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { Text(text) },
+        confirmButton = { TextButton({ onDismiss(); onConfirm() }) { Text("Neu beginnen", color = C.coral) } },
+        dismissButton = { TextButton(onDismiss) { Text("Abbrechen") } },
+    )
 }
 
 /** Two overlapping cards, the front one showing a star. */

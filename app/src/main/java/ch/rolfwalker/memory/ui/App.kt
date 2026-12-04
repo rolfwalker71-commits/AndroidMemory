@@ -14,6 +14,8 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import ch.rolfwalker.memory.data.Prefs
+import ch.rolfwalker.memory.data.PuzzleStore
+import ch.rolfwalker.memory.data.SavedGames
 import ch.rolfwalker.memory.game.ClientSession
 import ch.rolfwalker.memory.game.Decks
 import ch.rolfwalker.memory.game.Difficulty
@@ -27,7 +29,7 @@ import ch.rolfwalker.memory.net.NearbyLink
 import ch.rolfwalker.memory.update.Updater
 import kotlinx.coroutines.MainScope
 
-enum class Screen { Home, LocalSetup, LocalGame, Photos, Settings, NetHub, Host, Join }
+enum class Screen { Home, MemoryMenu, LocalSetup, LocalGame, Photos, Settings, NetHub, Host, Join, PuzzleSetup, Puzzle }
 
 /** App-wide navigation and the running session (lives as long as the process). */
 object AppModel {
@@ -47,6 +49,39 @@ object AppModel {
     }
 
     fun go(s: Screen) { screen = s }
+
+    /** The running (or just finished) sliding puzzle. */
+    var puzzle by mutableStateOf<PuzzleGame?>(null)
+        private set
+
+    fun resumeMemory() {
+        val saved = SavedGames.memory ?: return
+        session?.close()
+        session = LocalSession(scope, saved)
+        screen = Screen.LocalGame
+    }
+
+    fun resumePuzzle() {
+        val saved = SavedGames.puzzle ?: return
+        puzzle = PuzzleGame(saved.size, saved.image, saved)
+        screen = Screen.Puzzle
+    }
+
+    /** Back to the game selection; a local game stays saved. A network session is left running. */
+    fun showStart() {
+        if (session is HostSession || session is ClientSession) return
+        session?.close()
+        session = null
+        puzzle = null
+        screen = Screen.Home
+    }
+
+    fun startPuzzle() {
+        val image = if (Prefs.puzzlePicture) Prefs.puzzleImage else ""
+        if (Prefs.puzzlePicture && image !in PuzzleStore.ids) return
+        puzzle = PuzzleGame(Prefs.puzzleSize, image.ifEmpty { null })
+        screen = Screen.Puzzle
+    }
 
     /** Where "Meine Fotos" returns to (it can be opened from the home screen, the setup and the host lobby). */
     private var photosBack = Screen.Home
@@ -93,20 +128,26 @@ fun MemoryRoot() {
             ) { s ->
                 when (s) {
                     Screen.Home -> HomeScreen()
+                    Screen.MemoryMenu -> MemoryMenuScreen()
                     Screen.LocalSetup -> LocalSetupScreen()
                     Screen.LocalGame -> (AppModel.session as? LocalSession)?.let { session ->
-                        GameScreen(session, exitQuestion = "Spiel beenden?", onExit = { AppModel.endSession(Screen.LocalSetup) })
-                    } ?: HomeScreen()
+                        // no confirmation: a local game is saved and can be continued
+                        GameScreen(session, exitQuestion = null, onExit = { AppModel.endSession(Screen.MemoryMenu) })
+                    } ?: MemoryMenuScreen()
                     Screen.Photos -> PhotosScreen()
                     Screen.Settings -> SettingsScreen()
                     Screen.NetHub -> NetHubScreen()
                     Screen.Host -> (AppModel.session as? HostSession)?.let { HostScreen(it) } ?: NetHubScreen()
                     Screen.Join -> (AppModel.session as? ClientSession)?.let { JoinScreen(it) } ?: NetHubScreen()
+                    Screen.PuzzleSetup -> PuzzleSetupScreen()
+                    Screen.Puzzle -> AppModel.puzzle?.let { PuzzleScreen(it) } ?: PuzzleSetupScreen()
                 }
             }
         }
-        if (AppModel.screen == Screen.Settings || AppModel.screen == Screen.LocalSetup || AppModel.screen == Screen.NetHub) {
-            BackHandler { AppModel.go(Screen.Home) }
+        when (AppModel.screen) {
+            Screen.Settings, Screen.MemoryMenu, Screen.PuzzleSetup -> BackHandler { AppModel.go(Screen.Home) }
+            Screen.LocalSetup, Screen.NetHub -> BackHandler { AppModel.go(Screen.MemoryMenu) }
+            else -> Unit
         }
         if (AppModel.screen == Screen.Photos) BackHandler { AppModel.closePhotos() }
     }

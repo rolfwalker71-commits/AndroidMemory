@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import ch.rolfwalker.memory.data.PhotoStore
 import ch.rolfwalker.memory.data.Prefs
+import ch.rolfwalker.memory.data.SavedGames
 import ch.rolfwalker.memory.net.FoundHost
 import ch.rolfwalker.memory.net.LobbyEntry
 import ch.rolfwalker.memory.net.NearbyLink
@@ -55,8 +56,19 @@ abstract class PlaySession {
 
 // ---------------------------------------------------------------- local (hot-seat / vs computer)
 
-class LocalSession(private val scope: CoroutineScope, private val deckId: String, private val pairs: Int, private val drafts: List<PlayerDraft>) : PlaySession() {
-    private val controller = GameController(scope, newState(), Pace.of(Prefs.pace))
+class LocalSession(
+    private val scope: CoroutineScope,
+    private val deckId: String,
+    private val pairs: Int,
+    private val drafts: List<PlayerDraft>,
+    resume: GameState? = null,
+) : PlaySession() {
+    private val controller = GameController(scope, resume ?: newState(), Pace.of(Prefs.pace), onChange = SavedGames::keepMemory)
+
+    /** Continues a saved game. */
+    constructor(scope: CoroutineScope, saved: GameState) : this(
+        scope, saved.deckId, saved.pairsTotal, saved.players.map { PlayerDraft(it.name, it.kind, it.difficulty) }, saved,
+    )
 
     private fun newState(): GameState {
         val players = drafts.mapIndexed { i, d -> Player(i, d.name, d.kind, d.difficulty, colorIndex = i) }

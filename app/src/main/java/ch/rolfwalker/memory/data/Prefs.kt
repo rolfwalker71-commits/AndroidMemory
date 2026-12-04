@@ -18,6 +18,10 @@ object Prefs {
         haptics = sp.getBoolean("haptics", true)
         deckId = sp.getString("deck", "animals") ?: "animals"
         pairs = sp.getInt("pairs", 8)
+        puzzleSize = sp.getInt("puzzleSize", 4)
+        puzzlePicture = sp.getBoolean("puzzlePicture", false)
+        puzzleImage = sp.getString("puzzleImage", null).orEmpty()
+        puzzleNumbers = sp.getBoolean("puzzleNumbers", true)
     }
 
     var playerName by mutableStateOf("")
@@ -30,6 +34,34 @@ object Prefs {
         private set
     var pairs by mutableStateOf(8)
         private set
+
+    var puzzleSize by mutableStateOf(4)
+        private set
+    /** Sliding puzzle shows a picture instead of numbers. */
+    var puzzlePicture by mutableStateOf(false)
+        private set
+    var puzzleImage by mutableStateOf("")
+        private set
+    /** Small numbers on picture tiles as a help. */
+    var puzzleNumbers by mutableStateOf(true)
+        private set
+
+    fun savePuzzleSize(v: Int) { puzzleSize = v; sp.edit { putInt("puzzleSize", v) } }
+    fun savePuzzlePicture(v: Boolean) { puzzlePicture = v; sp.edit { putBoolean("puzzlePicture", v) } }
+    fun savePuzzleImage(v: String) { puzzleImage = v; sp.edit { putString("puzzleImage", v) } }
+    fun savePuzzleNumbers(v: Boolean) { puzzleNumbers = v; sp.edit { putBoolean("puzzleNumbers", v) } }
+
+    /** Best moves and best time of a puzzle kind ("4n" numbers, "4p" picture), null if never solved. */
+    fun puzzleBest(key: String): Pair<Int, Long>? =
+        if (sp.contains("bestMoves$key")) sp.getInt("bestMoves$key", 0) to sp.getLong("bestMs$key", 0) else null
+
+    fun savePuzzleResult(key: String, moves: Int, ms: Long) {
+        val old = puzzleBest(key)
+        sp.edit {
+            putInt("bestMoves$key", minOf(moves, old?.first ?: moves))
+            putLong("bestMs$key", minOf(ms, old?.second ?: ms))
+        }
+    }
 
     fun saveName(v: String) { playerName = v.take(20); sp.edit { putString("name", playerName) } }
     fun savePace(v: String) { pace = v; sp.edit { putString("pace", v) } }

@@ -80,7 +80,7 @@ fun NetHubScreen() {
     var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
     val nameOk = Prefs.playerName.isNotBlank()
     Column(Modifier.fillMaxSize()) {
-        TopBar("Spiel in der Nähe", { AppModel.go(Screen.Home) })
+        TopBar("Spiel in der Nähe", { AppModel.go(Screen.MemoryMenu) })
         Page(maxWidth = 520.dp) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 T("📱 ↔ 📱", 40.sp)

@@ -39,6 +39,8 @@ class GameController(
 
     init {
         syncBrains()
+        // a continued game may start with face-up cards
+        initial.open.forEach { i -> brains.values.forEach { it.observe(i, initial.cards[i].face) } }
         onChange(initial)
         schedule()
     }

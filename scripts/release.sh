@@ -15,7 +15,8 @@ ASSET="$(mktemp -d)/AndroidMemory-$NAME-$CODE.apk"
 cp Memory.apk "$ASSET"
 
 git add -A
-git diff --cached --quiet || git commit -m "Release $NAME ($CODE)"
+# COMMIT_TRAILER: optional last paragraph of the release commit (e.g. a co-author line)
+git diff --cached --quiet || git commit -m "Release $NAME ($CODE)" ${COMMIT_TRAILER:+-m "$COMMIT_TRAILER"}
 git tag -a "$TAG" -m "Memory $NAME ($CODE)"
 git push origin HEAD "$TAG"
 

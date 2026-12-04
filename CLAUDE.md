@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Memory für Android (Kotlin, Jetpack Compose, minSdk 28, compileSdk 37.1, targetSdk 36), Paket `ch.rolfwalker.memory`, eine App ohne weitere Module.
+Memory und Schiebepuzzle für Android (Kotlin, Jetpack Compose, minSdk 28, compileSdk 37.1, targetSdk 36), Paket `ch.rolfwalker.memory`, eine App ohne weitere Module.
 Repo: `rolfwalker71-commits/AndroidMemory`.
 
 ## Befehle
@@ -19,6 +19,8 @@ Der Debug-Build ist im Emulator sehr langsam; Taps gehen leicht verloren. Für T
 
 - `game/`: reine Logik. `Model` (GameState ist `@Serializable`, wird komplett ans Netz gesendet), `Engine` (flip/advance, nur Funktionen), `Ai` (`AiBrain` mit Gedächtnis je Schwierigkeit),
   `GameController` (Zeitablauf, Computerzüge, läuft nur auf dem Gerät, das das Spiel besitzt), `Decks` (Emoji-Sets, nur Unicode ≤ 11), `Sessions` (`LocalSession`, `HostSession`, `ClientSession` hinter `PlaySession`).
+- Schiebepuzzle: `game/Puzzle.kt` (reine Logik, Lösbarkeit), `ui/PuzzleSetupScreen.kt`, `ui/PuzzleScreen.kt` (`PuzzleGame` hält Stand und Spielzeit), `data/PuzzleStore.kt` (Bilder 1440 px in `filesDir/puzzle`).
+- `data/SavedGames.kt`: je ein angefangenes lokales Memory und Puzzle (JSON in SharedPreferences); Netzspiele werden nicht gespeichert. Jeder Neustart beginnt bei der Spielauswahl (`AppModel.showStart`).
 - `net/`: `NearbyLink` (Nearby Connections, P2P_STAR, SERVICE_ID `ch.rolfwalker.memory.game`), `NetMessage` (Hello/Welcome/Lobby/Photo/State/Flip/Closed/Rejected, JSON mit Diskriminator `t`).
   Der Gastgeber ist massgebend: Clients senden nur `Flip(index)`, der Gastgeber sendet nach jeder Änderung den ganzen `State`. Fotos gehen vor dem `State` in 16-KB-Stücken (Base64) an die Clients.
 - `data/`: `Prefs` (SharedPreferences, Compose-State), `PhotoStore` (eigene Fotos als quadratische JPEGs in `filesDir/photos`, empfangene in `cacheDir/net-photos`).
