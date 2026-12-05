@@ -26,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.WifiTethering
 import androidx.compose.material3.AlertDialog
@@ -116,7 +117,8 @@ fun MemoryMenuScreen() {
             if (saved == null) PrimaryButton("Neues Spiel", newGame, Modifier.fillMaxWidth(), Icons.Filled.PlayArrow)
             else SecondaryButton("Neues Spiel", newGame, Modifier.fillMaxWidth(), Icons.Filled.Add)
             SecondaryButton("Spiel in der Nähe", { AppModel.go(Screen.NetHub) }, Modifier.fillMaxWidth(), Icons.Filled.WifiTethering)
-            Hint("«Neues Spiel»: an diesem Gerät, gegen den Computer oder abwechselnd mit anderen. «Spiel in der Nähe»: mehrere Handys und Tablets über WLAN und Bluetooth verbinden.", Modifier.padding(horizontal = 8.dp))
+            SecondaryButton("Online spielen", { AppModel.go(Screen.OnlineHub) }, Modifier.fillMaxWidth(), Icons.Filled.Public)
+            Hint("«Neues Spiel»: an diesem Gerät, gegen den Computer oder abwechselnd mit anderen. «Spiel in der Nähe»: mehrere Handys und Tablets über WLAN und Bluetooth verbinden. «Online spielen»: von überall über das Internet.", Modifier.padding(horizontal = 8.dp))
         }
     }
 }

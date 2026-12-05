@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import ch.rolfwalker.memory.BuildConfig
 import ch.rolfwalker.memory.data.Prefs
 import ch.rolfwalker.memory.data.PuzzleStore
 import ch.rolfwalker.memory.data.SavedGames
@@ -25,11 +26,12 @@ import ch.rolfwalker.memory.game.PlaySession
 import ch.rolfwalker.memory.game.PlayerDraft
 import ch.rolfwalker.memory.game.PlayerKind
 import ch.rolfwalker.memory.game.maxPairsFor
+import ch.rolfwalker.memory.net.HubLink
 import ch.rolfwalker.memory.net.NearbyLink
 import ch.rolfwalker.memory.update.Updater
 import kotlinx.coroutines.MainScope
 
-enum class Screen { Home, MemoryMenu, LocalSetup, LocalGame, Photos, Settings, NetHub, Host, Join, PuzzleSetup, Puzzle }
+enum class Screen { Home, MemoryMenu, OnlineHub, LocalSetup, LocalGame, Photos, Settings, NetHub, Host, Join, PuzzleSetup, Puzzle }
 
 /** App-wide navigation and the running session (lives as long as the process). */
 object AppModel {
@@ -109,6 +111,29 @@ object AppModel {
         screen = Screen.Join
     }
 
+    private fun hubLink() = HubLink(BuildConfig.HUB_URL, BuildConfig.HUB_KEY, Prefs.displayName)
+
+    fun hostOnline() {
+        session?.close()
+        session = HostSession(scope, hubLink())
+        screen = Screen.Host
+    }
+
+    fun joinOnline(code: String) {
+        session?.close()
+        val link = hubLink()
+        session = ClientSession(scope, link)
+        link.join(code)
+        screen = Screen.Join
+    }
+
+    /** The menu a network game was started from. */
+    val netMenu: Screen
+        get() {
+            val link = (session as? HostSession)?.link ?: (session as? ClientSession)?.link
+            return if (link is HubLink) Screen.OnlineHub else Screen.NetHub
+        }
+
     fun endSession(to: Screen = Screen.Home) {
         session?.close()
         session = null
@@ -137,6 +162,7 @@ fun MemoryRoot() {
                     Screen.Photos -> PhotosScreen()
                     Screen.Settings -> SettingsScreen()
                     Screen.NetHub -> NetHubScreen()
+                    Screen.OnlineHub -> OnlineHubScreen()
                     Screen.Host -> (AppModel.session as? HostSession)?.let { HostScreen(it) } ?: NetHubScreen()
                     Screen.Join -> (AppModel.session as? ClientSession)?.let { JoinScreen(it) } ?: NetHubScreen()
                     Screen.PuzzleSetup -> PuzzleSetupScreen()
@@ -146,7 +172,7 @@ fun MemoryRoot() {
         }
         when (AppModel.screen) {
             Screen.Settings, Screen.MemoryMenu, Screen.PuzzleSetup -> BackHandler { AppModel.go(Screen.Home) }
-            Screen.LocalSetup, Screen.NetHub -> BackHandler { AppModel.go(Screen.MemoryMenu) }
+            Screen.LocalSetup, Screen.NetHub, Screen.OnlineHub -> BackHandler { AppModel.go(Screen.MemoryMenu) }
             else -> Unit
         }
         if (AppModel.screen == Screen.Photos) BackHandler { AppModel.closePhotos() }

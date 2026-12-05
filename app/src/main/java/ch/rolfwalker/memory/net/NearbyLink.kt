@@ -22,8 +22,6 @@ import com.google.android.gms.nearby.connection.PayloadCallback
 import com.google.android.gms.nearby.connection.PayloadTransferUpdate
 import com.google.android.gms.nearby.connection.Strategy
 
-data class FoundHost(val id: String, val name: String)
-
 /** Runtime permissions Nearby Connections needs on this Android version. */
 fun nearbyPermissions(): Array<String> = when {
     Build.VERSION.SDK_INT >= 33 -> arrayOf(
@@ -41,7 +39,7 @@ fun nearbyPermissions(): Array<String> = when {
  * Google Nearby Connections (Bluetooth + WLAN, no server, star topology: one host, up to 5 clients).
  * All callbacks are delivered on the main thread.
  */
-class NearbyLink(context: Context, displayName: String) {
+class NearbyLink(context: Context, displayName: String) : GameLink() {
     companion object {
         const val SERVICE_ID = "ch.rolfwalker.memory.game"
         const val MAX_CLIENTS = 5
@@ -50,21 +48,15 @@ class NearbyLink(context: Context, displayName: String) {
 
     private val client = Nearby.getConnectionsClient(context.applicationContext)
     private val main = Handler(Looper.getMainLooper())
-    val myName: String = displayName.take(20).ifBlank { Build.MODEL }
+    override val myName: String = displayName.take(20).ifBlank { Build.MODEL }
 
-    val connected = mutableStateListOf<String>()
+    override val connected = mutableStateListOf<String>()
     val foundHosts = mutableStateListOf<FoundHost>()
     var joining by mutableStateOf<String?>(null)
-    var status by mutableStateOf("")
+    override val statusState = mutableStateOf("")
     private val names = mutableMapOf<String, String>()
 
-    var onMessage: ((String, NetMessage) -> Unit)? = null
-    /** (endpointId, connected) */
-    var onPeer: ((String, Boolean) -> Unit)? = null
-    /** Host: may this endpoint connect? */
-    var acceptIncoming: () -> Boolean = { true }
-
-    fun nameOf(endpoint: String) = names[endpoint] ?: "Mitspieler"
+    override fun nameOf(endpoint: String) = names[endpoint] ?: "Mitspieler"
 
     private val payloads = object : PayloadCallback() {
         override fun onPayloadReceived(endpointId: String, payload: Payload) {
@@ -106,13 +98,13 @@ class NearbyLink(context: Context, displayName: String) {
         }
     }
 
-    fun startHosting() {
+    override fun startHosting() {
         client.startAdvertising(myName, SERVICE_ID, lifecycle, AdvertisingOptions.Builder().setStrategy(STRATEGY).build())
             .addOnSuccessListener { status = "Sichtbar als «$myName». Warte auf Mitspieler …" }
             .addOnFailureListener { status = "Gastgeben nicht möglich: ${it.localizedMessage}" }
     }
 
-    fun stopHosting() = client.stopAdvertising()
+    override fun stopHosting() = client.stopAdvertising()
 
     fun startBrowsing() {
         foundHosts.clear()
@@ -142,27 +134,24 @@ class NearbyLink(context: Context, displayName: String) {
             }
     }
 
-    fun disconnect(endpoint: String) {
+    override fun disconnect(endpoint: String) {
         client.disconnectFromEndpoint(endpoint)
         connected.remove(endpoint)
     }
 
-    fun shutdown() {
+    override fun shutdown() {
+        super.shutdown()
         client.stopAdvertising()
         client.stopDiscovery()
         client.stopAllEndpoints()
         connected.clear()
         foundHosts.clear()
         joining = null
-        onMessage = null
-        onPeer = null
     }
 
-    fun send(msg: NetMessage, targets: List<String>) {
+    override fun send(msg: NetMessage, targets: List<String>) {
         val t = targets.filter { it in connected }
         if (t.isEmpty()) return
         client.sendPayload(t, Payload.fromBytes(NetCodec.encode(msg)))
     }
-
-    fun broadcast(msg: NetMessage) = send(msg, connected.toList())
 }

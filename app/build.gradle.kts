@@ -11,6 +11,9 @@ val keystoreProps = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
+// Online games: GameHub server. For tests: ./gradlew assembleRelease -PhubUrl=ws://10.0.2.2:5467/ws
+val hubUrl = (findProperty("hubUrl") as String?) ?: "wss://gamehub.rolfwalker.ch/ws"
+
 android {
     namespace = "ch.rolfwalker.memory"
     compileSdk {
@@ -21,10 +24,15 @@ android {
         applicationId = "ch.rolfwalker.memory"
         minSdk = 28
         targetSdk = 36
-        versionCode = 2026120401
-        versionName = "1.1"
+        versionCode = 2026120501
+        versionName = "1.2"
         // In-app update: latest GitHub release of this repository (public)
         buildConfigField("String", "UPDATE_API", "\"https://api.github.com/repos/rolfwalker71-commits/AndroidMemory/releases/latest\"")
+        buildConfigField("String", "HUB_URL", "\"$hubUrl\"")
+        // optional APP_KEY of the server, kept out of the repository (hubKey=… in keystore.properties)
+        buildConfigField("String", "HUB_KEY", "\"${keystoreProps.getProperty("hubKey", "")}\"")
+        // unencrypted connections only for a ws:// test server
+        manifestPlaceholders["cleartext"] = hubUrl.startsWith("ws://").toString()
     }
 
     signingConfigs {
@@ -74,5 +82,6 @@ dependencies {
     implementation("androidx.core:core-ktx:1.19.1")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     implementation("com.google.android.gms:play-services-nearby:19.3.0")
+    implementation("com.squareup.okhttp3:okhttp:5.5.1")
     testImplementation("junit:junit:4.13.2")
 }

@@ -9,7 +9,7 @@ import androidx.compose.runtime.setValue
 import ch.rolfwalker.memory.data.PhotoStore
 import ch.rolfwalker.memory.data.Prefs
 import ch.rolfwalker.memory.data.SavedGames
-import ch.rolfwalker.memory.net.FoundHost
+import ch.rolfwalker.memory.net.GameLink
 import ch.rolfwalker.memory.net.LobbyEntry
 import ch.rolfwalker.memory.net.NearbyLink
 import ch.rolfwalker.memory.net.NetMessage
@@ -91,7 +91,7 @@ class LocalSession(
 
 // ---------------------------------------------------------------- network host
 
-class HostSession(private val scope: CoroutineScope, val link: NearbyLink) : PlaySession() {
+class HostSession(private val scope: CoroutineScope, val link: GameLink) : PlaySession() {
     data class Member(val endpoint: String, val name: String, val id: Int)
 
     val members = mutableStateListOf<Member>()
@@ -112,7 +112,51 @@ class HostSession(private val scope: CoroutineScope, val link: NearbyLink) : Pla
         link.acceptIncoming = { controller == null && !starting && playerCount < 6 }
         link.onPeer = { endpoint, connected -> if (!connected) onLeft(endpoint) }
         link.onMessage = { endpoint, msg -> onMessage(endpoint, msg) }
+        link.onPresence = { endpoint, online -> onPresence(endpoint, online) }
+        link.onSelfPresence = { online -> notice = if (online) null else "Verbindung unterbrochen, verbinde neu …" }
+        link.onEnded = { reason -> ended = reason }
         link.startHosting()
+        publish()
+    }
+
+    /** Set when the server ended the game or cannot be reached. */
+    var ended by mutableStateOf<String?>(null)
+        private set
+
+    private fun onPresence(endpoint: String, online: Boolean) {
+        val m = members.firstOrNull { it.endpoint == endpoint }
+        if (!online) {
+            if (m != null) notice = "${m.name} hat gerade keine Verbindung. Wir warten kurz …"
+            return
+        }
+        notice = null
+        if (m == null) return
+        // whatever was sent while the connection was down is lost: send it again
+        sentPhotos.remove(endpoint)
+        link.send(NetMessage.Welcome(m.id), listOf(endpoint))
+        val s = state
+        if (s == null) {
+            broadcastLobby()
+        } else {
+            scope.launch {
+                sendPhotos(s)
+                state?.let { link.send(NetMessage.State(it), listOf(endpoint)) }
+            }
+        }
+    }
+
+    private fun publish() {
+        val s = state
+        if (s == null) {
+            link.publish("lobby", "${deckTitle(deckId)} · $playerCount Spieler")
+        } else {
+            link.publish(if (s.phase == Phase.FINISHED) "finished" else "playing", "${deckTitle(s.deckId)} · ${s.pairsFound} von ${s.pairsTotal} Paaren")
+        }
+    }
+
+    private fun onState(s: GameState) {
+        link.broadcast(NetMessage.State(s))
+        link.publish(if (s.phase == Phase.FINISHED) "finished" else "playing", "${deckTitle(s.deckId)} · ${s.pairsFound} von ${s.pairsTotal} Paaren")
     }
 
     private fun onMessage(endpoint: String, msg: NetMessage) {
@@ -122,13 +166,14 @@ class HostSession(private val scope: CoroutineScope, val link: NearbyLink) : Pla
                     link.send(NetMessage.Rejected("Andere App-Version. Bitte beide Geräte aktualisieren."), listOf(endpoint))
                     return
                 }
-                if (controller != null || playerCount >= 6) {
+                // a player we already know may repeat the greeting after a lost connection
+                if (members.none { it.endpoint == endpoint } && (controller != null || playerCount >= 6)) {
                     link.send(NetMessage.Rejected("Das Spiel läuft bereits oder ist voll."), listOf(endpoint))
                     return
                 }
                 val m = members.firstOrNull { it.endpoint == endpoint } ?: Member(endpoint, msg.name.take(20).ifBlank { link.nameOf(endpoint) }, nextId++).also { members.add(it) }
                 link.send(NetMessage.Welcome(m.id), listOf(endpoint))
-                broadcastLobby()
+                if (controller == null) broadcastLobby()
             }
             is NetMessage.Flip -> {
                 val m = members.firstOrNull { it.endpoint == endpoint } ?: return
@@ -158,6 +203,7 @@ class HostSession(private val scope: CoroutineScope, val link: NearbyLink) : Pla
 
     fun broadcastLobby() {
         link.broadcast(NetMessage.Lobby(lobbyEntries(), deckTitle(deckId), deckIcon(deckId), pairs.coerceAtMost(maxPairsFor(deckId))))
+        if (controller == null) publish()
     }
 
     fun addComputer() {
@@ -191,7 +237,7 @@ class HostSession(private val scope: CoroutineScope, val link: NearbyLink) : Pla
         scope.launch {
             val s = newState()
             sendPhotos(s)
-            controller = GameController(scope, s, Pace.of(Prefs.pace)) { link.broadcast(NetMessage.State(it)) }
+            controller = GameController(scope, s, Pace.of(Prefs.pace), onChange = ::onState)
             starting = false
         }
     }
@@ -254,7 +300,7 @@ class HostSession(private val scope: CoroutineScope, val link: NearbyLink) : Pla
 
 // ---------------------------------------------------------------- network client
 
-class ClientSession(private val scope: CoroutineScope, val link: NearbyLink) : PlaySession() {
+class ClientSession(private val scope: CoroutineScope, val link: GameLink) : PlaySession() {
     var lobby by mutableStateOf<NetMessage.Lobby?>(null)
         private set
     var hostName by mutableStateOf<String?>(null)
@@ -283,16 +329,19 @@ class ClientSession(private val scope: CoroutineScope, val link: NearbyLink) : P
             }
         }
         link.onMessage = { _, msg -> onMessage(msg) }
-        link.startBrowsing()
-    }
-
-    fun join(host: FoundHost) {
-        link.join(host)
+        link.onPresence = { _, online ->
+            notice = if (online) null else "Der Gastgeber hat gerade keine Verbindung. Wir warten kurz …"
+            // the greeting got lost if the host was away when we joined
+            if (online && myId == null) hostEndpoint?.let { link.send(NetMessage.Hello(link.myName), listOf(it)) }
+        }
+        link.onSelfPresence = { online -> notice = if (online) null else "Verbindung unterbrochen, verbinde neu …" }
+        link.onEnded = { reason -> if (ended == null) ended = reason }
+        (link as? NearbyLink)?.startBrowsing()
     }
 
     private fun onMessage(msg: NetMessage) {
         when (msg) {
-            is NetMessage.Welcome -> { myId = msg.playerId; link.stopBrowsing() }
+            is NetMessage.Welcome -> { myId = msg.playerId; (link as? NearbyLink)?.stopBrowsing() }
             is NetMessage.Lobby -> { lobby = msg; game = null; notice = null }
             is NetMessage.State -> {
                 val cur = game

@@ -49,6 +49,8 @@ import ch.rolfwalker.memory.game.ClientSession
 import ch.rolfwalker.memory.game.Decks
 import ch.rolfwalker.memory.game.HostSession
 import ch.rolfwalker.memory.game.PlayerKind
+import ch.rolfwalker.memory.net.HubLink
+import ch.rolfwalker.memory.net.NearbyLink
 import ch.rolfwalker.memory.net.nearbyPermissions
 
 /** Requests the Nearby permissions, then runs [onGranted]. */
@@ -119,11 +121,13 @@ private fun LeaveDialog(text: String, onLeave: () -> Unit, onDismiss: () -> Unit
 
 @Composable
 fun HostScreen(host: HostSession) {
+    val online = host.link as? HubLink
+    host.ended?.let { EndedDialog(it) }
     if (host.inGame) {
         GameScreen(
             host,
             exitQuestion = "Spiel für alle beenden?",
-            onExit = { AppModel.endSession(Screen.NetHub) },
+            onExit = { AppModel.endSession(AppModel.netMenu) },
             onLobby = { host.backToLobby() },
         )
         return
@@ -137,6 +141,7 @@ fun HostScreen(host: HostSession) {
     Column(Modifier.fillMaxSize()) {
         TopBar("Lobby", { leave = true })
         TwoPane(Modifier.weight(1f), left = {
+            if (online != null) RoomCodeCard(online)
             Row(Modifier.fillMaxWidth().panel(16.dp, C.mint.copy(alpha = 0.12f)).padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 CircularProgressIndicator(Modifier.size(22.dp), color = C.mint, strokeWidth = 2.5.dp)
                 T(host.link.status.ifBlank { "Starte …" }, 14.sp, color = C.text, modifier = Modifier.weight(1f))
@@ -150,18 +155,25 @@ fun HostScreen(host: HostSession) {
                     PlayerRow(1 + host.members.size + i, d, { host.setComputer(i, it) }, { host.removeComputer(i) }, editableKind = false)
                 }
                 if (host.playerCount < MAX_PLAYERS) SecondaryButton("Computer hinzufügen", { host.addComputer() }, Modifier.fillMaxWidth(), Icons.Filled.Add)
-                if (host.members.isEmpty()) Hint("Auf den anderen Geräten «Spiel in der Nähe» → «Spiel beitreten» wählen.")
+                if (host.members.isEmpty()) {
+                    Hint(if (online != null) "Auf den anderen Geräten «Online spielen» wählen und den Code eingeben." else "Auf den anderen Geräten «Spiel in der Nähe» → «Spiel beitreten» wählen.")
+                }
             }
         }, right = {
             PairsSection(host.deckId, host.pairs) { host.updatePairs(it) }
             DeckSection(host.deckId) { host.updateDeck(it) }
-            if (host.deckId == Decks.PHOTOS) Hint("Die Fotos werden beim Start an die Mitspieler übertragen.")
+            if (host.deckId == Decks.PHOTOS) {
+                Hint(
+                    if (online != null) "Die Fotos werden beim Start über den Spielserver an die Mitspieler übertragen. Er speichert sie nicht."
+                    else "Die Fotos werden beim Start an die Mitspieler übertragen.",
+                )
+            }
         })
         Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
             PrimaryButton(if (host.starting) "Starte …" else "Spiel starten", { host.start() }, Modifier.width(360.dp), Icons.Filled.PlayArrow, enabled = host.canStart && deckOk)
         }
     }
-    if (leave) LeaveDialog("Die Lobby wird geschlossen und alle Mitspieler werden getrennt.", { leave = false; AppModel.endSession(Screen.NetHub) }, { leave = false })
+    if (leave) LeaveDialog("Die Lobby wird geschlossen und alle Mitspieler werden getrennt.", { leave = false; AppModel.endSession(AppModel.netMenu) }, { leave = false })
 }
 
 @Composable
@@ -186,27 +198,28 @@ private fun LobbyRow(index: Int, name: String, kind: PlayerKind, sub: String?, o
 fun JoinScreen(client: ClientSession) {
     var leave by rememberSaveable { mutableStateOf(false) }
     val ended = client.ended
+    val nearby = client.link as? NearbyLink
 
     if (client.state != null && ended == null) {
-        GameScreen(client, exitQuestion = "Spiel verlassen?", onExit = { AppModel.endSession(Screen.NetHub) })
+        GameScreen(client, exitQuestion = "Spiel verlassen?", onExit = { AppModel.endSession(AppModel.netMenu) })
     } else {
-        BackHandler { if (client.connected) leave = true else AppModel.endSession(Screen.NetHub) }
+        BackHandler { if (client.connected) leave = true else AppModel.endSession(AppModel.netMenu) }
         Column(Modifier.fillMaxSize()) {
-            TopBar(if (client.connected) "Lobby" else "Spiel beitreten", { if (client.connected) leave = true else AppModel.endSession(Screen.NetHub) })
+            TopBar(if (client.connected) "Lobby" else if (nearby != null) "Spiel beitreten" else "Online beitreten", { if (client.connected) leave = true else AppModel.endSession(AppModel.netMenu) })
             Page(maxWidth = 560.dp) {
                 val lobby = client.lobby
                 if (!client.connected) {
                     Row(Modifier.fillMaxWidth().panel(16.dp).padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         CircularProgressIndicator(Modifier.size(22.dp), color = C.accent, strokeWidth = 2.5.dp)
-                        T(client.link.status.ifBlank { "Suche Spiele in der Nähe …" }, 14.sp, modifier = Modifier.weight(1f))
+                        T(client.link.status.ifBlank { if (nearby != null) "Suche Spiele in der Nähe …" else "Verbinde …" }, 14.sp, modifier = Modifier.weight(1f))
                     }
-                    if (client.link.foundHosts.isEmpty()) {
+                    if (nearby != null && nearby.foundHosts.isEmpty()) {
                         Hint("Noch kein Spiel gefunden. Auf einem anderen Gerät «Spiel eröffnen» wählen – Bluetooth und WLAN müssen eingeschaltet sein.")
                     }
-                    client.link.foundHosts.forEach { h ->
-                        val busy = client.link.joining == h.id
+                    nearby?.foundHosts?.forEach { h ->
+                        val busy = nearby.joining == h.id
                         Row(
-                            Modifier.fillMaxWidth().panel(18.dp, C.panelStrong).pressable(enabled = client.link.joining == null) { client.join(h) }.padding(14.dp),
+                            Modifier.fillMaxWidth().panel(18.dp, C.panelStrong).pressable(enabled = nearby.joining == null) { nearby.join(h) }.padding(14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
@@ -248,15 +261,18 @@ fun JoinScreen(client: ClientSession) {
                 }
             }
         }
-        if (leave) LeaveDialog("Du verlässt die Lobby.", { leave = false; AppModel.endSession(Screen.NetHub) }, { leave = false })
+        if (leave) LeaveDialog("Du verlässt die Lobby.", { leave = false; AppModel.endSession(AppModel.netMenu) }, { leave = false })
     }
 
-    if (ended != null) {
-        AlertDialog(
-            onDismissRequest = { AppModel.endSession(Screen.NetHub) },
-            title = { Text("Spiel beendet") },
-            text = { Text(ended) },
-            confirmButton = { TextButton({ AppModel.endSession(Screen.NetHub) }) { Text("OK") } },
-        )
-    }
+    if (ended != null) EndedDialog(ended)
+}
+
+@Composable
+private fun EndedDialog(text: String) {
+    AlertDialog(
+        onDismissRequest = { AppModel.endSession(AppModel.netMenu) },
+        title = { Text("Spiel beendet") },
+        text = { Text(text) },
+        confirmButton = { TextButton({ AppModel.endSession(AppModel.netMenu) }) { Text("OK") } },
+    )
 }

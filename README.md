@@ -13,8 +13,13 @@ fortsetzen oder neu beginnen.
 
 ## Memory
 
-Allein, abwechselnd an einem Gerät, gegen den Computer oder mit mehreren Geräten in der Nähe.
-Spiele in der Nähe werden nicht gespeichert.
+Allein, abwechselnd an einem Gerät, gegen den Computer, mit mehreren Geräten in der Nähe oder online.
+Spiele in der Nähe und online werden nicht gespeichert.
+
+**Online spielen** läuft über einen eigenen [GameHub-Server](https://github.com/rolfwalker71-commits/gameserver):
+Eine Person eröffnet einen Raum und teilt den 6-stelligen Code. Bei kurzen Verbindungsabbrüchen wird der Platz
+2 Minuten reserviert (Gastgeber 10 Minuten), danach übernimmt der Computer. Fotokarten werden über den Server
+an die Mitspieler weitergereicht, aber nicht gespeichert.
 
 - **Spielmodi**: 1–6 Spieler an einem Gerät (Mensch oder Computer gemischt), Solo-Modus mit Zugzähler.
 - **Computergegner** in drei Stärken (Leicht, Mittel, Schwer). Sie haben ein unvollkommenes Gedächtnis, wie ein Mensch.
@@ -33,6 +38,9 @@ APK aus dem [neuesten Release](https://github.com/rolfwalker71-commits/AndroidMe
 (einmalig «Apps aus dieser Quelle installieren» erlauben). Android 9 oder neuer.
 
 ## Bauen
+
+Adresse des Spielservers: `wss://gamehub.rolfwalker.ch/ws`, für Tests z. B. `-PhubUrl=ws://10.0.2.2:5467/ws`
+(Emulator → lokaler Server). Ist auf dem Server `APP_KEY` gesetzt, gehört `hubKey=…` in `keystore.properties`.
 
 Java 21 und das Android-SDK (`local.properties`, `sdk.dir`) genügen, Android Studio ist nicht nötig.
 
